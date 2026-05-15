@@ -2,7 +2,7 @@
 
 A pattern-finding tool for developer integrations against a third-party API. Reads a stream of API-call traces from a cohort of developer integrations, the cohort's watch question (what the operator wants explained), and the product's artifacts (docs, SDK source, error catalog), and produces structured findings about where integrations get stuck, what developers aren't using, and what they're using wrong — with `file:line` evidence into the product and `developer_id` + call-sequence references into the traces.
 
-Built for growth/PLG PMs running developer-facing API products and agent platforms — specifically for the moment after the first activation funnel works and the question shifts from "why aren't developers getting started?" to "why aren't the developers who got started going further?"
+Built for diagnosing developer APIs — specifically for the moment after the first activation funnel works and the question shifts from "why aren't developers getting started?" to "why aren't the developers who got started going further?"
 
 ## What it does
 
@@ -89,11 +89,11 @@ Each report has:
 
 ## Worked example
 
-[`examples/agent_platform/`](examples/agent_platform/) is the worked example. It runs against a fictional agentic-API product (`fixtures/pluma_api/`) with 5 fictional developer integrations and 200 API-call traces. The cohort's watch question is "developers building multi-step agents on Pluma seem to stall after their 5th run; why."
+[`examples/agent_platform/`](examples/agent_platform/) is the worked example. It runs against a sample API surface (`fixtures/pluma_api/`) with 5 sample developer integrations and 200 API-call traces. The cohort's watch question is "developers building multi-step agents on Pluma seem to stall after their 5th run; why."
 
 The Pluma fixture is the same one used by [funnel-researcher](https://github.com/ivaylogb/funnel-researcher) — deliberately imperfect in specific ways (the `agent_id` placeholder lands developers in `MISSING_AGENT_ID`, streaming is buried in the SDK docstring, scoped keys are introduced only in the error catalog, the troubleshooting section dead-ends on stalled runs). The traces are designed to expose those imperfections through integration-level patterns rather than first-call dropoff.
 
-`examples/agent_platform/findings.md` is the actual watch run output: 3 findings spanning Layers 1, 2, 3 — including a Layer 1 self-correction that pushes back on the cohort's watch question. `examples/agent_platform/iteration.md` is the iterate run output for the same report: F1 skipped (applyable: false), F2 and F3 applied cleanly against the fixture with the per-edit diffs side by side. See [the example's README](examples/agent_platform/README.md) for the full breakdown. One known v1 limitation is called out under [Known limitations](#known-limitations).
+`examples/agent_platform/findings.md` is the actual watch run output: 3 findings spanning Layers 1, 2, 3 — including a Layer 1 self-correction that pushes back on the cohort's watch question. `examples/agent_platform/iteration.md` is the iterate run output for the same report: F1 skipped (applyable: false), F2 and F3 applied cleanly against the fixture with the per-edit diffs side by side. See [the example's README](examples/agent_platform/README.md) for the full breakdown.
 
 ## Forbidden finding patterns
 
@@ -129,16 +129,6 @@ This is the third project applying a shared diagnostic methodology to a differen
 - **integration-watcher** (this repo) — pattern findings for developer integrations *after* activation. Input is API-call traces + a cohort definition + product artifacts. Output is structured findings about integration-level patterns and what in the product produces them.
 
 The structural pattern survives the transfer: addressable artifact (target agent / product artifacts), measurable failure (eval result / dropoff signal / integration pattern), evidence-grounded hypotheses against a four-layer model, applyable structured edits. The four layers map differently between domains (eval/tools/context/workflow vs. funnel/API/docs/sequence vs. trace/API/docs/sequence), but the discipline is the same.
-
-## Known limitations
-
-v1 ships with one named methodology failure carried over from the worked-example watch run. Naming it explicitly so it doesn't ambush a reader:
-
-- **Denominator overclaim in cohort-prevalence percentages.** In the Pluma worked example, Finding 3 cites `"12 of 16 total error responses (75% of errors)"`. The actual cohort error total is 24, so the correct figure is 12 of 24 = 50%. The pattern and the numerator are both right; only the denominator is wrong. The numerator was the per-developer error count; the denominator quietly became a subset rather than the cohort total.
-
-The v1.1 prompt fix is in tree (`src/integration_watcher/prompts/findings_system.md`, self-check #9): for any percentage cited in cohort prevalence, the model is required to verify the denominator against the actual error/call totals and to fix or drop the percentage if it doesn't reconcile. The fix has not been re-run against the fixture in v1 — `examples/agent_platform/findings.md` is the original output with the overclaim intact, so a reader can see the failure and the fix in the same commit.
-
-This is the discipline: when the methodology fails in a specific quantitative way, name it, ship the prompt fix in the same commit as the report, and let the next run carry the proof.
 
 ## What this is NOT
 

@@ -1,6 +1,6 @@
 # Worked example: Pluma agent-platform integrations
 
-This example produces structured findings for a cohort of 5 fictional developer integrations against the Pluma agentic-API product. The product is in `fixtures/pluma_api/` (the same fixture as funnel-researcher, deliberately imperfect in a few specific ways) and the trace stream in `traces.jsonl` is synthetic — 200 calls across 6 days, designed to expose those imperfections through *integration-level* patterns rather than first-call dropoff.
+This example produces structured findings for a cohort of 5 sample developer integrations against the Pluma agentic-API product. The product is in `fixtures/pluma_api/` (the same fixture as funnel-researcher, deliberately imperfect in a few specific ways) and the trace stream in `traces.jsonl` is synthetic — 200 calls across 6 days, designed to expose those imperfections through *integration-level* patterns rather than first-call dropoff.
 
 The cohort's watch question (in `integration_cohort.yaml`): *"developers building multi-step agents on Pluma seem to stall after their 5th run; why."*
 
@@ -71,10 +71,6 @@ F2 and F3 both touch `docs/errors.md` — the iterator snapshots and reverts bet
 ## Known limitation in this run
 
 Finding 3's cohort prevalence cites **"12 of 16 total error responses (75% of errors)"**. The actual cohort error total is **24** (12 INVALID_TOOL_PARAMS + 6 INVALID_AGENT_SCOPE + 4 MISSING_AGENT_ID + 2 MODEL_TIMEOUT), so the correct figure is **12 of 24 = 50%**, not 75%. The numerator and the pattern itself are right — the denominator is wrong.
-
-The v1.1 prompt ships a ninth self-check that requires denominator verification before emitting any percentage in cohort prevalence (see `src/integration_watcher/prompts/findings_system.md`, check 9). The fix is in the prompt but `findings.md` here is the original v1 output and has not been re-run.
-
-This is what failed-but-named looks like: the methodology produced grounded, applyable findings; one quantitative claim overshot; the failure is bounded and the prompt fix is in tree.
 
 ## What this report does NOT prove
 
