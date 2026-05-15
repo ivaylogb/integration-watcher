@@ -4,7 +4,7 @@ This example produces structured findings for a cohort of 5 fictional developer 
 
 The cohort's watch question (in `integration_cohort.yaml`): *"developers building multi-step agents on Pluma seem to stall after their 5th run; why."*
 
-## How to run it
+## Running watch
 
 ```bash
 python -m integration_watcher watch \
@@ -32,6 +32,41 @@ grep '"developer_id": "<dev_id>"' examples/agent_platform/traces.jsonl
 ```
 
 The two negative-control integrations (`dev_d9n4`, who never calls `agents.create`; `dev_e3p8`, who always passes `stream=true`) were correctly identified as not exhibiting the problem patterns. No false positives.
+
+## Running apply
+
+```bash
+python -m integration_watcher apply \
+    --hypothesis-report examples/agent_platform/findings.md \
+    --hypothesis-id F2 \
+    --product fixtures/pluma_api \
+    --output-file outputs/pluma_apply_f2_delta.md
+```
+
+Cost: $0 — apply is mechanical, no API calls. The applier validates every `expected_content` block in the finding's structured edit spec against the live product source verbatim before any write. If any edit's expected text doesn't match (because the product has drifted, or the model misquoted), the applier refuses to operate and the product files are left untouched.
+
+`F2` was used here because it's the placeholder-copy-paste finding with `applyable: true`. `F1` would exit 4 (`applyable: false` — a Layer 1 cohort re-cut, not a docs edit). `F3` would also apply cleanly with its three edits across `docs/errors.md`, `docs/agents.md`, and `sdk/agents.py`.
+
+## Running iterate
+
+```bash
+python -m integration_watcher iterate \
+    --hypothesis-report examples/agent_platform/findings.md \
+    --product fixtures/pluma_api \
+    --output-file outputs/pluma_iteration.md
+```
+
+Cost: $0 — iterate is also mechanical. It applies each finding's structured edits against the fixture, captures the diff, and reverts before processing the next finding. The fixture ends in the same state it started; nothing on disk persists across findings.
+
+## The produced iteration
+
+`iteration.md` in this directory is the actual iterate run output. 3 findings processed: 2 applied cleanly, 1 skipped, 0 errored.
+
+- **F1** skipped — `applyable: false` (the proposed fix is a cohort re-cut, not an artifact edit).
+- **F2** applied — 3 edits across `README.md` (lines 12-16), `docs/quickstart.md` (lines 21-30), and `docs/errors.md` (lines 17-18). Replaces the `agt_xxxxxxxx` placeholder with `<YOUR_AGENT_ID>` and adds prerequisite framing.
+- **F3** applied — 3 edits across `docs/errors.md` (insert after line 30), `docs/agents.md` (insert after line 49), and `sdk/agents.py` (lines 37-41). Adds a missing `INVALID_TOOL_PARAMS` catalog entry, a "How agents invoke tools at run time" section, and clarifies that `input` is not a tool-dispatch directive in the SDK docstring.
+
+F2 and F3 both touch `docs/errors.md` — the iterator snapshots and reverts between findings, so each is applied against the same clean baseline. There is no cumulative state.
 
 ## Known limitation in this run
 

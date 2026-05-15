@@ -6,13 +6,13 @@ Built for growth/PLG PMs running developer-facing API products and agent platfor
 
 ## What it does
 
-`watch` is the first subcommand. It takes:
+Three subcommands:
 
-- A **trace stream** (JSONL) — one API call per line, with timestamp, `developer_id`, endpoint, request summary, response status, error code, and latency
-- A **cohort definition** (YAML) — name, date range, developer count, scope filters, and the operator's *watch question* (a one-paragraph framing of what they want explained)
-- The **product's artifacts** — docs, SDK source, error catalog — read from disk
+- **`watch`** takes a trace stream (JSONL), a cohort definition (YAML), and the product's artifacts (docs, SDK source, error catalog) and produces a markdown findings report. 2-3 structurally distinct findings, each categorized against a four-layer model, each grounded in BOTH trace evidence (`developer_id` + call sequence) AND product evidence (`file:line` citations), each carrying an applyable structured edit spec.
+- **`apply`** takes a findings report + a finding ID and applies that finding's structured edits to the live product artifacts. Validates every `expected_content` verbatim before writing; refuses to operate on a stale spec. Produces a markdown delta report.
+- **`iterate`** applies every applyable finding from a report against the *same* product baseline, snapshotting and reverting between each, and produces a side-by-side comparison report. No winner is declared — the operator picks.
 
-…and produces a markdown findings report with 2-3 structurally distinct findings, each categorized against a four-layer model, each grounded in BOTH trace evidence (developer_id + call sequence) AND product evidence (`file:line` citations), each with an applyable structured edit spec.
+The `apply` and `iterate` paths are mechanical and make no API calls; only `watch` consumes model tokens.
 
 ## Difference from analytics, telemetry, and session replay
 
@@ -40,6 +40,8 @@ export ANTHROPIC_API_KEY=sk-ant-...
 
 ## Usage
 
+Watch:
+
 ```bash
 python -m integration_watcher watch \
     --traces examples/agent_platform/traces.jsonl \
@@ -48,7 +50,26 @@ python -m integration_watcher watch \
     --output-file outputs/pluma_findings.md
 ```
 
-The product's artifacts are loaded with each line prefixed by its 1-indexed line number, so the findings report can cite `file:line` evidence a reader can verify against the live source. The raw traces are line-numbered too — citations look like `traces:42` for "the 42nd line of the JSONL trace file."
+Apply one finding:
+
+```bash
+python -m integration_watcher apply \
+    --hypothesis-report outputs/pluma_findings.md \
+    --hypothesis-id F2 \
+    --product fixtures/pluma_api \
+    --output-file outputs/pluma_apply_f2_delta.md
+```
+
+Iterate every applyable finding (with snapshot/revert between each) for a side-by-side comparison:
+
+```bash
+python -m integration_watcher iterate \
+    --hypothesis-report outputs/pluma_findings.md \
+    --product fixtures/pluma_api \
+    --output-file outputs/pluma_iteration.md
+```
+
+The product's artifacts are loaded with each line prefixed by its 1-indexed line number, so the findings report can cite `file:line` evidence a reader can verify against the live source. The raw traces are line-numbered too — citations look like `traces:42` for "the 42nd line of the JSONL trace file." `apply` and `iterate` validate each edit's `expected_content` against the live file before any write.
 
 ## Report shape
 
@@ -72,7 +93,7 @@ Each report has:
 
 The Pluma fixture is the same one used by [funnel-researcher](https://github.com/ivaylogb/funnel-researcher) — deliberately imperfect in specific ways (the `agent_id` placeholder lands developers in `MISSING_AGENT_ID`, streaming is buried in the SDK docstring, scoped keys are introduced only in the error catalog, the troubleshooting section dead-ends on stalled runs). The traces are designed to expose those imperfections through integration-level patterns rather than first-call dropoff.
 
-`examples/agent_platform/findings.md` is the actual watch run output: 3 findings spanning Layers 1, 2, 3 — including a Layer 1 self-correction that pushes back on the cohort's watch question. See [the example's README](examples/agent_platform/README.md) for the full breakdown. One known v1 limitation is called out under [Known limitations](#known-limitations).
+`examples/agent_platform/findings.md` is the actual watch run output: 3 findings spanning Layers 1, 2, 3 — including a Layer 1 self-correction that pushes back on the cohort's watch question. `examples/agent_platform/iteration.md` is the iterate run output for the same report: F1 skipped (applyable: false), F2 and F3 applied cleanly against the fixture with the per-edit diffs side by side. See [the example's README](examples/agent_platform/README.md) for the full breakdown. One known v1 limitation is called out under [Known limitations](#known-limitations).
 
 ## Forbidden finding patterns
 
@@ -97,7 +118,7 @@ Before returning a report, the model walks nine self-checks: evidence-supports-c
 python -m pytest tests/
 ```
 
-Tests cover trace + cohort loaders, the trace analyzer (per-integration grouping + sequence-signature collapse + consecutive-same-error detection), the product reader, the prompt assembler (line numbering, brace survival, field substitution), and the findings agent (via a stub client; no API calls in tests).
+Tests cover trace + cohort loaders, the trace analyzer (per-integration grouping + sequence-signature collapse + consecutive-same-error detection), the product reader, the prompt assembler (line numbering, brace survival, field substitution), the findings agent (via a stub client; no API calls in tests), the applier (action handling, expected-content verification, snapshot/restore, overlap detection), the iterator (per-finding snapshot isolation, error containment), and the CLI surface for all three subcommands.
 
 ## Methodology
 
